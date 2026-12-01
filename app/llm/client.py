@@ -119,6 +119,7 @@ class LlmClient:
             body = self._body(messages, max_tokens, stream=True)
             started = time.perf_counter()
             first = True
+            think: str | None = ""  # "" = vi vet ikke ennå om svaret åpner med <think>
             async with self._http.stream("POST", url, json=body) as resp:
                 if resp.status_code != 200:
                     detail = (await resp.aread()).decode("utf-8", "replace")[:600]
@@ -140,11 +141,26 @@ class LlmClient:
                     if not choices:
                         continue
                     piece = (choices[0].get("delta") or {}).get("content")
-                    if isinstance(piece, str) and piece:
-                        if first:
-                            first = False
-                            self.last_ttft_ms = (time.perf_counter() - started) * 1000
-                        yield piece
+                    if not isinstance(piece, str) or not piece:
+                        continue
+                    # Noen leverandører legger resonneringen i selve teksten,
+                    # pakket i <think>…</think>. Den skal aldri vises.
+                    if think is not None:
+                        think += piece
+                        head = think.lstrip()
+                        if "</think>" in head:
+                            piece = head.split("</think>", 1)[1].lstrip("\n")
+                            think = None
+                            if not piece:
+                                continue
+                        elif head.startswith("<think>") or (len(head) < 7 and "<think>".startswith(head)):
+                            continue
+                        else:
+                            piece, think = think, None
+                    if first:
+                        first = False
+                        self.last_ttft_ms = (time.perf_counter() - started) * 1000
+                    yield piece
                 return
         raise LlmError(400, "Modellen avviste parameterne.")
 

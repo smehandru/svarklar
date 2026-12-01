@@ -172,6 +172,9 @@ class LiveSession:
         self.lang = "bokmål"
         self.llm_ok = True
         self.demo_options: dict = {}  # manus/forsinkelse for simuleringer
+        # Tellere som skrives til loggen når økten slutter. Ingen tekst fra
+        # samtalen logges, bare antall – nok til å feilsøke og justere.
+        self._count = {"final": 0, "nonfinal_with_speaker": 0, "nonfinal_without_speaker": 0, "endpoints": 0, "reconnects": 0}
 
     # ------------------------------------------------------------- hjelpere
     def emit(self, msg: dict) -> None:
@@ -364,6 +367,10 @@ class LiveSession:
         if ev.kind == "tokens":
             if ev.final or ev.nonfinal:
                 self._last_speech_at = time.perf_counter()
+            self._count["final"] += len(ev.final)
+            self._count["endpoints"] += 1 if ev.endpoint else 0
+            for tok in ev.nonfinal:
+                self._count["nonfinal_with_speaker" if tok.speaker is not None else "nonfinal_without_speaker"] += 1
             if ev.final:
                 self.dialogue.add_final(ev.final)
             self.dialogue.set_tail(ev.nonfinal)
@@ -373,6 +380,7 @@ class LiveSession:
             self._push_transcript()
             self._evaluate(endpoint=ev.endpoint)
         elif ev.kind == "reset":
+            self._count["reconnects"] += 1
             self.dialogue.reset_speakers()
             self._cancel_pause()
             self.emit({"t": "info", "msg": "Koblet til talegjenkjenningen på nytt. Trykk «Det er meg» neste gang du snakker.", "recal": True})
@@ -859,5 +867,11 @@ class LiveSession:
                 await self.stt.close()
             except Exception:
                 pass
-        self.emit(self.summary())
+        summary = self.summary()
+        log.info(
+            "Økt slutt: modus=%s varighet=%ss spørsmål=%s median=%sms under300=%s justert=%s forslagskall=%s tokens=%s",
+            self.mode, summary["duration_s"], summary["questions"], summary["median_ms"], summary["under_300"],
+            summary["revised"], self._gen_seq, self._count,
+        )
+        self.emit(summary)
         self.emit({"t": "ended", "msg": reason})

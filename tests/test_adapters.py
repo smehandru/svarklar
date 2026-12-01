@@ -295,3 +295,36 @@ async def test_llm_extra_body_and_no_temperature(llm_server):
     body = fake.bodies[-1]
     assert "temperature" not in body and "reasoning_effort" not in body and body["service_tier"] == "priority"
     await client.aclose()
+
+
+async def test_llm_hides_inline_think_block(llm_server):
+    fake, port = llm_server
+
+    async def chat(request):
+        async def gen():
+            def chunk(text):
+                return "data: " + json.dumps({"choices": [{"delta": {"content": text}}]}) + "\n\n"
+
+            for piece in ["<th", "ink>\nla meg tenke", " litt til</thi", "nk>\n\nKJERNE: ", "Svar.\n• Punkt"]:
+                yield chunk(piece)
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    app = Starlette(routes=[Route("/v1/chat/completions", chat, methods=["POST"])])
+    port2 = free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port2, log_level="error"))
+    task = asyncio.create_task(server.serve())
+    for _ in range(100):
+        if server.started:
+            break
+        await asyncio.sleep(0.02)
+    client = LlmClient(llm_cfg(port2))
+    assert await client.complete(MSG) == "KJERNE: Svar.\n• Punkt"
+    await client.aclose()
+    # vanlig tekst som tilfeldigvis begynner med «<» skal ikke forsvinne
+    client = LlmClient(llm_cfg(port))
+    assert (await client.complete(MSG)).startswith("KJERNE")
+    await client.aclose()
+    server.should_exit = True
+    await task
