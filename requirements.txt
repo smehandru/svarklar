@@ -1,0 +1,14 @@
+# Versjonene under er de appen er testet med.
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+httpx[http2]==0.29.0
+websockets==17.4
+asyncpg==0.32.0
+numpy==2.5.5
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface_hub==2.5.0
+pypdf==7.2.0
+python-docx==1.2.0
+snowballstemmer==3.1.1
+python-multipart==0.0.34

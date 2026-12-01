@@ -1,0 +1,12 @@
+{
+  "name": "Svarklar",
+  "short_name": "Svarklar",
+  "description": "Støtte i sanntid for krevende intervjuer.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1422",
+  "theme_color": "#0F1422",
+  "lang": "nb",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

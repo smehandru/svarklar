@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F1422">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Svarklar</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="preload" href="/fonts/ahn-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="app">
+
+    <!-- Innlogging -->
+    <section id="v-login" class="view view-login" hidden>
+      <div class="login-box">
+        <p class="wordmark"><span class="mark" aria-hidden="true"></span><span data-app-name>Svarklar</span></p>
+        <h1 class="login-title">Svarforslag i sanntid når spørsmålene blir tøffe.</h1>
+        <form id="login-form" class="stack" autocomplete="off">
+          <label class="field">
+            <span class="field-label">Tilgangskode</span>
+            <input id="login-code" type="password" inputmode="text" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+          </label>
+          <p id="login-error" class="form-error" role="alert" hidden></p>
+          <button class="btn btn-primary" type="submit">Logg inn</button>
+        </form>
+        <p id="login-closed" class="note" hidden>Siden er stengt til det er lagt inn en tilgangskode. Legg inn <code>ACCESS_CODE</code> under Variables i Railway.</p>
+      </div>
+    </section>
+
+    <!-- Økt: klar til start -->
+    <section id="v-home" class="view" hidden>
+      <header class="page-head">
+        <p class="wordmark"><span class="mark" aria-hidden="true"></span><span data-app-name>Svarklar</span></p>
+      </header>
+
+      <h1 class="page-title">Legg mobilen på bordet og start.</h1>
+
+      <ol class="steps">
+        <li>Mikrofonen skal peke mot rommet, ikke ned i bordplaten.</li>
+        <li>Si én setning når appen ber om det, så vet den hvilken stemme som er din.</li>
+        <li>Se ned når du trenger det. Øverste linje er det du kan åpne med.</li>
+      </ol>
+
+      <div class="home-actions">
+        <button id="btn-start" class="btn btn-primary btn-big" type="button">Start økt</button>
+        <p id="start-hint" class="note" hidden>Økten kan startes når nøklene under er lagt inn. Demoen virker uten.</p>
+        <button id="btn-demo" class="btn btn-quiet" type="button">Se en demo uten mikrofon</button>
+      </div>
+
+      <ul id="checks" class="checks" aria-label="Oppsett"></ul>
+    </section>
+
+    <!-- Live-økt -->
+    <section id="v-live" class="view view-live" hidden>
+      <header class="rail">
+        <span class="rail-live"><span id="mic-dot" class="mic-dot" aria-hidden="true"></span><span id="timer" class="num">0:00</span></span>
+        <span id="mode" class="rail-mode">Kobler til …</span>
+        <span id="latency" class="rail-latency num" hidden></span>
+        <button id="btn-stop" class="btn btn-stop btn-small" type="button">Stopp</button>
+      </header>
+
+      <div id="prompter" class="prompter" aria-live="polite">
+        <p id="idle" class="idle">Lytter. Forslaget kommer når noen stiller et spørsmål.</p>
+        <article id="cue" class="cue" hidden>
+          <p id="asked" class="asked"></p>
+          <p id="line" class="line"></p>
+          <ul id="points" class="points"></ul>
+          <p id="avoid" class="avoid" hidden></p>
+          <p id="sources" class="sources"></p>
+        </article>
+      </div>
+
+      <!-- Råd mens kandidaten svarer. Ligger fast over transkriptet, så det alltid er synlig. -->
+      <div id="coach" class="coach" aria-live="polite" hidden>
+        <p id="obs" class="obs" hidden></p>
+        <p id="now" class="now" hidden></p>
+      </div>
+
+      <section id="drawer" class="drawer" aria-label="Transkript">
+        <button id="drawer-toggle" class="drawer-toggle" type="button" aria-expanded="false" aria-controls="transcript">Hvem sa hva</button>
+        <ol id="transcript" class="transcript"></ol>
+      </section>
+
+      <footer class="live-actions">
+        <button id="btn-me" class="btn btn-outline" type="button">Det er meg nå</button>
+        <button id="btn-regen" class="btn btn-outline" type="button">Nytt forslag</button>
+      </footer>
+
+      <!-- Stemmekalibrering -->
+      <div id="cal" class="sheet" role="dialog" aria-modal="true" aria-labelledby="cal-title" hidden>
+        <div class="sheet-body">
+          <h2 id="cal-title" class="sheet-title">Si en setning, så kjenner appen igjen stemmen din.</h2>
+          <p class="sheet-example">«Jeg er klar til å begynne.»</p>
+          <div class="level" aria-hidden="true"><span id="cal-level" class="level-fill"></span></div>
+          <p id="cal-status" class="note" role="status">Lytter …</p>
+          <div class="sheet-actions">
+            <button id="cal-retry" class="btn btn-primary" type="button" hidden>Prøv igjen</button>
+            <button id="cal-skip" class="btn btn-quiet" type="button">Hopp over</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Oppsummering -->
+      <div id="summary" class="sheet" role="dialog" aria-modal="true" aria-labelledby="summary-title" hidden>
+        <div class="sheet-body">
+          <h2 id="summary-title" class="sheet-title">Økten er avsluttet</h2>
+          <p id="summary-reason" class="note" hidden></p>
+          <dl id="summary-stats" class="stats"></dl>
+          <ol id="summary-list" class="lat-list"></ol>
+          <div class="sheet-actions">
+            <button id="summary-close" class="btn btn-primary" type="button">Ferdig</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fagbase -->
+    <section id="v-kb" class="view" hidden>
+      <header class="page-head">
+        <h1 class="page-title">Fagbase</h1>
+        <p id="kb-stats" class="note"></p>
+      </header>
+      <p class="lead">Dette er førstekilden. Svarforslagene bygger på det som ligger her, og sier fra når de må bruke generell kunnskap i stedet.</p>
+
+      <div class="row-actions">
+        <label class="btn btn-primary file-btn">
+          Legg til dokumenter
+          <input id="kb-files" type="file" multiple accept=".pdf,.docx,.txt,.md,.markdown,.html,.htm">
+        </label>
+        <button id="kb-paste-toggle" class="btn btn-outline" type="button" aria-expanded="false" aria-controls="kb-paste">Lim inn tekst</button>
+      </div>
+      <p class="note">PDF, Word, tekst, Markdown eller HTML. Skannede PDF-er uten tekstlag kan ikke leses.</p>
+
+      <form id="kb-paste" class="stack panel" hidden>
+        <label class="field"><span class="field-label">Tittel</span><input id="kb-paste-title" type="text" maxlength="200" required></label>
+        <label class="field"><span class="field-label">Tekst</span><textarea id="kb-paste-text" rows="7" required></textarea></label>
+        <button class="btn btn-primary" type="submit">Lagre i fagbasen</button>
+      </form>
+
+      <ul id="kb-progress" class="progress" aria-live="polite"></ul>
+      <ul id="kb-docs" class="rows"></ul>
+      <p id="kb-empty" class="empty" hidden>Fagbasen er tom. Legg til dokumentene svarene skal bygge på, for eksempel strategi, retningslinjer eller fagnotater.</p>
+
+      <form id="kb-search" class="stack search">
+        <label class="field">
+          <span class="field-label">Prøv et spørsmål</span>
+          <input id="kb-q" type="search" placeholder="Hva gjør vi når et prosjekt blir forsinket?" enterkeyhint="search">
+        </label>
+        <button class="btn btn-outline" type="submit">Søk i fagbasen</button>
+      </form>
+      <p id="kb-timing" class="note" hidden></p>
+      <ol id="kb-hits" class="hits"></ol>
+    </section>
+
+    <!-- Oppsett -->
+    <section id="v-setup" class="view" hidden>
+      <header class="page-head"><h1 class="page-title">Oppsett</h1></header>
+
+      <form id="setup-form" class="stack">
+        <label class="field">
+          <span class="field-label">Situasjon</span>
+          <textarea id="set-scenario" rows="5" maxlength="3000"></textarea>
+          <span class="field-hint">Hvem er kandidaten, hva slags intervju er det, og hvem sitter i panelet? Teksten følger med i hvert svarforslag.</span>
+        </label>
+
+        <fieldset class="choice">
+          <legend class="field-label">Svarlengde</legend>
+          <label><input type="radio" name="style" value="kort"><span>Kort</span></label>
+          <label><input type="radio" name="style" value="standard"><span>Standard</span></label>
+          <label><input type="radio" name="style" value="utfyllende"><span>Utfyllende</span></label>
+        </fieldset>
+
+        <fieldset class="choice">
+          <legend class="field-label">Målform</legend>
+          <label><input type="radio" name="lang" value="bokmål"><span>Bokmål</span></label>
+          <label><input type="radio" name="lang" value="nynorsk"><span>Nynorsk</span></label>
+        </fieldset>
+
+        <button class="btn btn-primary" type="submit">Lagre oppsett</button>
+      </form>
+
+      <h2 class="section-title">Tilkoblinger</h2>
+      <ul class="rows">
+        <li class="row">
+          <div class="row-main"><p class="row-title">Språkmodell</p><p id="diag-llm" class="row-sub">Ikke testet</p></div>
+          <button id="btn-diag-llm" class="btn btn-outline btn-small" type="button">Test</button>
+        </li>
+        <li class="row">
+          <div class="row-main"><p class="row-title">Tale-til-tekst</p><p id="diag-stt" class="row-sub">Ikke testet</p></div>
+          <button id="btn-diag-stt" class="btn btn-outline btn-small" type="button">Test</button>
+        </li>
+        <li class="row">
+          <div class="row-main"><p class="row-title">Søk i fagbasen</p><p id="diag-kb" class="row-sub"></p></div>
+        </li>
+      </ul>
+
+      <button id="btn-logout" class="btn btn-quiet" type="button">Logg ut</button>
+    </section>
+  </main>
+
+  <nav id="tabs" class="tabs" aria-label="Hovedmeny" hidden>
+    <button type="button" data-view="home" aria-current="page">Økt</button>
+    <button type="button" data-view="kb">Fagbase</button>
+    <button type="button" data-view="setup">Oppsett</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
