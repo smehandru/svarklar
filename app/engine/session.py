@@ -137,6 +137,7 @@ class Block:
     follow_at: float = 0.0
     follow_task: asyncio.Task | None = None
     verify_task: asyncio.Task | None = None
+    metric: dict | None = None
 
 
 class LiveSession:
@@ -292,12 +293,23 @@ class LiveSession:
             await self.stop("")
 
     def _roles_changed(self) -> None:
+        """En taler har fått ny rolle. Det kan bety at det vi trodde var et
+        spørsmål, egentlig var kandidatens eget svar – da bygges blokken på nytt."""
         self._push_transcript(full=True)
-        # Rollebytte kan gjøre et påbegynt «spørsmål» om til et svar.
-        if self.block and self.block.gen and self.block.gen.task and not self.block.gen.task.done():
-            state = self.dialogue.state()
-            if state.mode != "question":
-                self.block.gen.task.cancel()
+        state = self.dialogue.state()
+        blk = self.block
+        if blk is not None and blk.last_text and state.question != blk.last_text:
+            for task in (blk.gen.task if blk.gen else None, blk.verify_task, blk.follow_task):
+                if task and not task.done():
+                    task.cancel()
+            blk = self._new_block()
+            if self.llm_ok and len(words(state.question)) >= 3:
+                blk.last_text = blk.question = state.question
+                blk.asker_ids = list(state.asker_ids)
+                gen = self._launch(blk, state, "rolle rettet", speculative=False)
+                self._lock(blk, gen, state)
+                if state.mode == "answer":
+                    blk.answered = True
         self._evaluate(endpoint=False)
 
     def _regenerate(self) -> None:
@@ -536,6 +548,10 @@ class LiveSession:
         w = words(text)
         if len(w) < 3 and "?" not in text:
             return
+        if not self.cfg.stt_endpoint_detection and self.mode == "mic":
+            # Uten endepunkt fra talegjenkjenningen er pausen vårt «ferdig snakket».
+            self._finalize(blk, state, w, hard=True)
+            return
         if blk.gen is not None and not blk.gen.failed and self._covers(blk.gen, w):
             return
         self._launch(blk, state, "pause", speculative=True)
@@ -611,6 +627,11 @@ class LiveSession:
             "revised": False,
         }
         gen.metric = metric
+        # Ett tall per spørsmål: fortsetter intervjueren etter en pause, er det
+        # den siste målingen for blokken som gjelder.
+        if blk.metric is not None and blk.metric in self.metrics:
+            self.metrics.remove(blk.metric)
+        blk.metric = metric
         self.metrics.append(metric)
         self.emit({"t": "sg_lock", "id": gen.id, "block": blk.id, "m": metric, "q": gen.q_final_text})
 
