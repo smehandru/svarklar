@@ -383,7 +383,7 @@ class LiveSession:
             self._count["reconnects"] += 1
             self.dialogue.reset_speakers()
             self._cancel_pause()
-            self.emit({"t": "info", "msg": "Koblet til talegjenkjenningen på nytt. Trykk «Det er meg» neste gang du snakker.", "recal": True})
+            self.emit({"t": "info", "msg": "Koblet til talegjenkjenningen på nytt. Trykk «Det er meg nå» neste gang du snakker.", "recal": True})
         elif ev.kind == "error":
             self.emit({"t": "err", "msg": ev.message, "fatal": ev.fatal})
             if ev.fatal:
