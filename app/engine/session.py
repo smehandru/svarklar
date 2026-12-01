@@ -203,13 +203,17 @@ class LiveSession:
             if not self.cfg.stt_configured:
                 self.emit({"t": "err", "fatal": True, "msg": "Talegjenkjenning er ikke satt opp ennå (SONIOX_API_KEY mangler i Railway). Prøv demoen i mellomtiden."})
                 return False
-            context = {
+            # Kontekst til talegjenkjenningen: hva slags samtale dette er, og
+            # egennavn og fagord fra fagbasen som den ellers lett bommer på.
+            context: dict = {
                 "general": [
                     {"key": "domain", "value": "intervju"},
                     {"key": "setting", "value": "flere personer i samme rom"},
                 ],
-                "terms": self.kb.index.key_terms(120),
             }
+            terms = self.kb.index.key_terms(120)
+            if terms:
+                context["terms"] = terms
             if self.scenario.strip():
                 context["text"] = self.scenario.strip()[:1500]
             self.stt = SonioxStream(self.cfg, context, self._on_stt)

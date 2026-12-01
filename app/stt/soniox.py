@@ -53,6 +53,7 @@ class SonioxStream(SttStream):
             "sample_rate": SAMPLE_RATE,
             "num_channels": 1,
             "language_hints": cfg.stt_language_hints,
+            "language_hints_strict": bool(cfg.stt_language_strict and cfg.stt_language_hints),
             "enable_speaker_diarization": True,
             "enable_endpoint_detection": cfg.stt_endpoint_detection,
         }

@@ -66,9 +66,12 @@ class Settings:
     soniox_model: str = field(default_factory=lambda: _env("SONIOX_MODEL", "stt-rt-v6"))
     stt_language_hints: list[str] = field(
         default_factory=lambda: [
-            x.strip() for x in _env("STT_LANGUAGE_HINTS", "no,en").split(",") if x.strip()
+            x.strip() for x in _env("STT_LANGUAGE_HINTS", "no").split(",") if x.strip()
         ]
     )
+    # Soniox anbefaler å låse til ett språk når språket er kjent: mest robust,
+    # og hindrer at norsk blir tolket som svensk eller dansk.
+    stt_language_strict: bool = field(default_factory=lambda: _bool("STT_LANGUAGE_STRICT", True))
     stt_endpoint_detection: bool = field(
         default_factory=lambda: _bool("STT_ENDPOINT_DETECTION", True)
     )

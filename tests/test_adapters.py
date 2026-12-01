@@ -110,7 +110,7 @@ async def test_soniox_stream_protocol():
     assert cfg_msg["model"] == "stt-rt-v6"
     assert cfg_msg["audio_format"] == "pcm_s16le" and cfg_msg["sample_rate"] == 16000 and cfg_msg["num_channels"] == 1
     assert cfg_msg["enable_speaker_diarization"] is True and cfg_msg["enable_endpoint_detection"] is True
-    assert cfg_msg["language_hints"] == ["no", "en"]
+    assert cfg_msg["language_hints"] == ["no"] and cfg_msg["language_hints_strict"] is True
     assert cfg_msg["endpoint_latency_adjustment_level"] == 2 and cfg_msg["max_endpoint_delay_ms"] == 1500
     assert cfg_msg["context"] == {"terms": ["DIPS"]}
     assert "api_key" not in cfg_msg  # nøkkelen går i headeren, ikke i meldingen
