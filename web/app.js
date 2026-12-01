@@ -179,23 +179,36 @@
     }
     await ctx.audioWorklet.addModule("/worklet.js");
     const source = ctx.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(ctx, "pcm-downsampler", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1 });
+    // Én utgang koblet til høyttaleren via et volum på null. Det spilles ingen lyd,
+    // men Safari kjører bare lydnoder som henger sammen med utgangen.
+    const node = new AudioWorkletNode(ctx, "pcm-downsampler", {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+      channelCount: 1,
+    });
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
     node.port.onmessage = (ev) => {
       if (!L) return;
       L.level = Math.min(1, ev.data.level * 9);
       if (L.ready && L.ws && L.ws.readyState === 1 && L.ws.bufferedAmount < 1_000_000) L.ws.send(ev.data.pcm);
     };
     source.connect(node);
+    node.connect(mute);
+    mute.connect(ctx.destination);
     if (ctx.state === "suspended") await ctx.resume();
-    return { stream, ctx, source, node };
+    return { stream, ctx, source, node, mute };
   }
 
   function stopAudio() {
     if (!L || !L.audio) return;
-    const { stream, ctx, source, node } = L.audio;
+    const { stream, ctx, source, node, mute } = L.audio;
     try {
       node.port.onmessage = null;
       source.disconnect();
+      node.disconnect();
+      mute.disconnect();
       stream.getTracks().forEach((t) => t.stop());
       ctx.close();
     } catch (_) {

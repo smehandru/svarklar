@@ -12,7 +12,10 @@ class PcmDownsampler extends AudioWorkletProcessor {
     this.sumsq = 0;
   }
 
-  process(inputs) {
+  process(inputs, outputs) {
+    // Utgangen er stille (fylles med nuller); den finnes bare for at Safari skal kjøre noden.
+    const out = outputs[0] && outputs[0][0];
+    if (out) out.fill(0);
     const input = inputs[0];
     const ch = input && input[0];
     if (!ch) return true;
