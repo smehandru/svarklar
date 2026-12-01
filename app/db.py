@@ -215,13 +215,27 @@ class PgStore:
 
 
 async def create_store(database_url: str):
-    if database_url:
+    """Postgres når DATABASE_URL er satt, ellers minnelager.
+
+    Er DATABASE_URL satt, men databasen ikke svarer, prøver vi en stund og
+    gir så opp med feil. Å falle stille tilbake til minnelager ville betydd
+    at opplastede dokumenter forsvant ved neste omstart.
+    """
+    if not database_url:
+        log.warning("DATABASE_URL mangler: fagbasen lagres bare i minnet.")
+        store = MemoryStore()
+        await store.init()
+        return store
+    import asyncio
+
+    last: Exception | None = None
+    for attempt in range(1, 16):
         store = PgStore(database_url)
         try:
             await store.init()
             return store
-        except Exception as exc:  # pragma: no cover - avhenger av miljøet
-            log.error("Klarte ikke å koble til Postgres (%s). Bruker minnelager.", type(exc).__name__)
-    store = MemoryStore()
-    await store.init()
-    return store
+        except Exception as exc:  # databasen kan være noen sekunder bak ved oppstart
+            last = exc
+            log.warning("Postgres svarer ikke ennå (forsøk %d): %s", attempt, type(exc).__name__)
+            await asyncio.sleep(2)
+    raise RuntimeError(f"Fikk ikke kontakt med Postgres: {type(last).__name__}")
