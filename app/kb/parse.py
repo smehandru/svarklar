@@ -47,6 +47,33 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+def _restore_structure(text: str) -> str:
+    """PDF-tekst kommer uten blanke linjer. En kort linje uten punktum som
+    står rett etter et avsluttet avsnitt, er som regel en overskrift."""
+    out: list[str] = []
+    at_break = True
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line:
+            out.append("")
+            at_break = True
+            continue
+        heading_like = (
+            at_break
+            and len(line) <= 70
+            and len(line.split()) <= 9
+            and line[-1] not in ".!?,;:"
+            and (line[0].isupper() or line[0].isdigit())
+        )
+        if heading_like:
+            out.extend(["", line, ""])
+            at_break = True
+        else:
+            out.append(line)
+            at_break = line[-1] in ".!?"
+    return "\n".join(out)
+
+
 def _pdf(data: bytes) -> str:
     from pypdf import PdfReader
 
@@ -54,7 +81,7 @@ def _pdf(data: bytes) -> str:
     pages = []
     for page in reader.pages:
         try:
-            pages.append(page.extract_text() or "")
+            pages.append(_restore_structure(page.extract_text() or ""))
         except Exception:  # enkelte sider kan være ødelagte; ta resten
             pages.append("")
     text = "\n\n".join(pages)
